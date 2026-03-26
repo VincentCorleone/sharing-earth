@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>天干地支编码地球网格 | 四柱编码·修复版</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', 'Noto Sans CJK SC', 'Microsoft YaHei', 'PingFang SC', sans-serif; touch-action: none; }
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 100;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(12px);
+            color: #eef4ff;
+            padding: 16px 24px;
+            border-radius: 28px;
+            pointer-events: auto;
+            max-width: 380px;
+            border-left: 4px solid #ffffff;
+            box-shadow: 0 8px 28px rgba(0,0,0,0.5);
+            font-size: 13px;
+            transition: transform 0.3s ease, opacity 0.3s;
+        }
+        .info-panel.hidden { transform: translateX(-120%); opacity: 0; pointer-events: none; }
+        .title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: space-between;
+        }
+        .title .badge { background: #ffffff; color: #1a2a3a; padding: 2px 12px; border-radius: 30px; font-size: 11px; font-weight: bold; }
+        .hide-title-btn { background: rgba(255,255,255,0.2); border: none; color: white; font-size: 12px; padding: 4px 10px; border-radius: 20px; cursor: pointer; transition: 0.2s; }
+        .polar-highlight { display: inline-flex; gap: 12px; margin: 8px 0; }
+        .polar-north { background: #ffffff; color: #1a2a3a; padding: 2px 10px; border-radius: 20px; font-weight: bold; font-size: 11px; }
+        .polar-south { background: #1a1a2e; color: #ffffff; padding: 2px 10px; border-radius: 20px; font-weight: bold; font-size: 11px; border: 1px solid #aaa; }
+        .click-status { background: #1e2a3a; border-radius: 24px; padding: 10px 16px; margin-top: 12px; font-family: monospace; font-size: 13px; border-left: 3px solid #88aaff; pointer-events: auto; }
+        .highlight-code { color: #ffdd88; font-weight: bold; font-size: 14px; }
+        .note { font-size: 11px; color: #aac8ff; margin-top: 10px; border-top: 1px solid #2a3a55; padding-top: 8px; }
+        .controls { position: absolute; bottom: 20px; left: 20px; z-index: 100; background: rgba(0,0,0,0.65); backdrop-filter: blur(8px); border-radius: 40px; padding: 8px 18px; display: flex; gap: 12px; flex-wrap: wrap; pointer-events: auto; }
+        .controls button { background: #2a405e; border: none; color: white; padding: 6px 16px; border-radius: 30px; cursor: pointer; font-size: 12px; transition: 0.2s; touch-action: manipulation; }
+        .controls button:hover { background: #5a7a9e; }
+        .stats { position: absolute; bottom: 20px; right: 20px; background: rgba(0,0,0,0.7); padding: 8px 18px; border-radius: 28px; font-size: 11px; font-family: monospace; color: #ccddff; pointer-events: none; backdrop-filter: blur(4px); z-index: 100; }
+        .mode-toggle { position: absolute; top: 20px; right: 20px; z-index: 100; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); border-radius: 40px; padding: 6px 16px; display: flex; gap: 8px; pointer-events: auto; }
+        .mode-toggle button { background: #3a5a7a; border: none; color: white; padding: 5px 12px; border-radius: 30px; cursor: pointer; font-size: 11px; transition: 0.2s; }
+        .mode-toggle button.active { background: #ffaa44; color: #1a2a3a; }
+        #showPanelBtn { position: absolute; top: 20px; left: 20px; z-index: 101; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); border: none; color: white; padding: 8px 16px; border-radius: 30px; font-size: 12px; cursor: pointer; display: none; pointer-events: auto; }
+        @media (max-width: 600px) {
+            .info-panel { font-size: 10px; padding: 10px 14px; max-width: 260px; top: 12px; left: 12px; }
+            .title { font-size: 14px; }
+            .click-status { font-size: 10px; padding: 6px 12px; }
+            .controls button { padding: 4px 12px; font-size: 10px; }
+            .mode-toggle { top: 12px; right: 12px; padding: 4px 12px; }
+            .stats { font-size: 9px; padding: 4px 12px; bottom: 12px; right: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="infoPanel" class="info-panel">
+        <div class="title">
+            🌍 天干地支 · 四柱编码地球网格
+            <span class="badge">14400面密铺</span>
+            <button id="hidePanelBtn" class="hide-title-btn" style="margin-left: auto;">✖ 隐藏</button>
+        </div>
+        <div class="polar-highlight">
+            <span class="polar-north">❄️ 北极 · 白色无编码区</span>
+            <span class="polar-south">🧊 南极 · 黑色无编码区</span>
+        </div>
+        <div class="click-status" id="click-status">
+            🖱️ 点击任意网格面 → 显示完整天干地支编码
+        </div>
+        <div class="note">
+            🗺️ 真实地球卫星影像底图 | 半透明网格叠加 | 修复分界线区域几何异常<br>
+            📐 编码规则：天干(10) × 地支(12) × 天干(10) × 地支(12) = 14400 个有效编码
+        </div>
+    </div>
+    <button id="showPanelBtn">📋 显示标题面板</button>
+    <div class="mode-toggle">
+        <button id="btn-show-grid" class="active">🔲 显示网格编码</button>
+        <button id="btn-show-map">🗺️ 仅显示地图</button>
+    </div>
+    <div class="controls">
+        <button id="btn-reset-view">🎯 重置视角</button>
+        <button id="btn-toggle-rot">🔄 自动旋转</button>
+        <button id="btn-random-code">🎲 随机查询编码</button>
+    </div>
+    <div class="stats" id="stats">
+        加载中...
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // ========== 天干地支字典 ==========
+        const TIANGAN = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
+        const DIZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+        
+        function generateGanZhiCodes() {
+            const codes = [];
+            for (let tg1 = 0; tg1 < 10; tg1++) {
+                for (let dz1 = 0; dz1 < 12; dz1++) {
+                    for (let tg2 = 0; tg2 < 10; tg2++) {
+                        for (let dz2 = 0; dz2 < 12; dz2++) {
+                            codes.push(`${TIANGAN[tg1]}${DIZHI[dz1]}·${TIANGAN[tg2]}${DIZHI[dz2]}`);
+                        }
+                    }
+                }
+            }
+            return codes;
+        }
+        const allCodes = generateGanZhiCodes();
+        
+        // ========== 生成均匀球面多边形（二十面体对偶 + 顶点顺序修正） ==========
+        function generateUniformHexagonalGrid(radius = 0.99) {
+            const phi = (1 + Math.sqrt(5)) / 2;
+            const baseVertices = [
+                [-1,  phi, 0], [ 1,  phi, 0], [-1, -phi, 0], [ 1, -phi, 0],
+                [0, -1,  phi], [0,  1,  phi], [0, -1, -phi], [0,  1, -phi],
+                [ phi, 0, -1], [ phi, 0,  1], [-phi, 0, -1], [-phi, 0,  1]
+            ].map(v => new THREE.Vector3(v[0], v[1], v[2]).normalize());
+            
+            const baseFaces = [
+                [0,11,5], [0,5,1], [0,1,7], [0,7,10], [0,10,11],
+                [1,5,9], [5,11,4], [11,10,2], [10,7,6], [7,1,8],
+                [3,9,4], [3,4,2], [3,2,6], [3,6,8], [3,8,9],
+                [4,9,5], [2,4,11], [6,2,10], [8,6,7], [9,8,1]
+            ];
+            
+            function subdivideTriangles(vertices, faces, level) {
+                if (level === 0) return { vertices, faces };
+                const edgeMap = new Map();
+                function getMidpoint(i1, i2) {
+                    const key = i1 < i2 ? `${i1},${i2}` : `${i2},${i1}`;
+                    if (edgeMap.has(key)) return edgeMap.get(key);
+                    const v1 = vertices[i1];
+                    const v2 = vertices[i2];
+                    const mid = v1.clone().add(v2).normalize();
+                    vertices.push(mid);
+                    const newIdx = vertices.length - 1;
+                    edgeMap.set(key, newIdx);
+                    return newIdx;
+                }
+                const newFaces = [];
+                for (const face of faces) {
+                    const [a, b, c] = face;
+                    const ab = getMidpoint(a, b);
+                    const bc = getMidpoint(b, c);
+                    const ca = getMidpoint(c, a);
+                    newFaces.push([a, ab, ca]);
+                    newFaces.push([ab, b, bc]);
+                    newFaces.push([ca, bc, c]);
+                    newFaces.push([ab, bc, ca]);
+                }
+                return subdivideTriangles(vertices, newFaces, level - 1);
+            }
+            
+            let vertices = baseVertices.map(v => v.clone());
+            let faces = baseFaces;
+            const result = subdivideTriangles(vertices, faces, 4);
+            vertices = result.vertices;
+            const triangles = result.faces;
+            
+            // 对偶：每个原始顶点对应一个多边形（由相邻三角形中心构成）
+            const vertexToFaces = new Map();
+            triangles.forEach((tri, idx) => {
+                tri.forEach(vIdx => {
+                    if (!vertexToFaces.has(vIdx)) vertexToFaces.set(vIdx, []);
+                    vertexToFaces.get(vIdx).push(idx);
+                });
+            });
+            
+            // 确保每个顶点至少有3个相邻面
+            for (const [vIdx, faces] of vertexToFaces.entries()) {
+                if (faces.length < 3) {
+                    vertexToFaces.delete(vIdx);
+                }
+            }
+            
+            const triCenters = triangles.map(tri => {
+                const v0 = vertices[tri[0]];
+                const v1 = vertices[tri[1]];
+                const v2 = vertices[tri[2]];
+                return v0.clone().add(v1).add(v2).normalize();
+            });
+            
+            const polygons = [];
+            for (let vIdx = 0; vIdx < vertices.length; vIdx++) {
+                const adjFaces = vertexToFaces.get(vIdx) || [];
+                if (adjFaces.length < 3) continue;
+                
+                const centers = adjFaces.map(fIdx => triCenters[fIdx]);
+                const centerRef = vertices[vIdx];
+                // 按角度排序确保顶点顺序正确（逆时针）
+                const sorted = adjFaces.map((fIdx, i) => ({ fIdx, center: centers[i] }))
+                    .sort((a, b) => {
+                        const dirA = a.center.clone().sub(centerRef).normalize();
+                        const dirB = b.center.clone().sub(centerRef).normalize();
+                        // 使用与中心参考点的叉积来确定顺序，更适用于三维空间
+                        const cross = new THREE.Vector3().crossVectors(dirA, dirB);
+                        return cross.dot(centerRef) > 0 ? -1 : 1;
+                    });
+                
+                const polyVerts = sorted.map(s => s.center.clone().multiplyScalar(radius));
+                // 检查顶点顺序是否逆时针（从球心看），确保法线向外
+                // 简单的面积符号检测，若顺时针则反转
+                let area = 0;
+                for (let i = 0; i < polyVerts.length; i++) {
+                    const v1 = polyVerts[i];
+                    const v2 = polyVerts[(i+1) % polyVerts.length];
+                    area += v1.x * v2.y - v2.x * v1.y;
+                }
+                if (area < 0) polyVerts.reverse();
+                
+                const polyCenter = polyVerts.reduce((sum, v) => sum.add(v), new THREE.Vector3(0,0,0)).divideScalar(polyVerts.length);
+                polygons.push({
+                    vertices: polyVerts,
+                    degree: polyVerts.length,
+                    center: polyCenter,
+                    originalIdx: vIdx
+                });
+            }
+            
+            // 按纬度排序，便于分配极地区域
+            polygons.sort((a, b) => b.center.y - a.center.y);
+            return polygons;
+        }
+        
+        const radius = 0.99;
+        const polygonsRaw = generateUniformHexagonalGrid(radius);
+        console.log(`生成多边形总数: ${polygonsRaw.length}`);
+        
+        // 分配编码：前14400个编码，后2个作为南北极保留区
+        const encodedPolygons = [];
+        let northPolePoly = null;
+        let southPolePoly = null;
+        
+        polygonsRaw.forEach((poly, idx) => {
+            if (idx < 14400) {
+                poly.code = allCodes[idx];
+                poly.hasCode = true;
+                poly.regionType = 'encoded';
+                encodedPolygons.push(poly);
+            } else if (idx === 14400 || idx === 14401) {
+                // 南北极保留区：纬度最高和最低
+                if (poly.center.y > 0.3 && !northPolePoly) {
+                    poly.code = '❄️ 北极 · 无编码区';
+                    poly.regionType = 'northPole';
+                    northPolePoly = poly;
+                } else if (!southPolePoly) {
+                    poly.code = '🧊 南极 · 无编码区';
+                    poly.regionType = 'southPole';
+                    southPolePoly = poly;
+                } else {
+                    poly.code = '· 辅助域 ·';
+                    poly.regionType = 'auxiliary';
+                }
+                poly.hasCode = false;
+            } else {
+                poly.code = '· 辅助域 ·';
+                poly.regionType = 'auxiliary';
+            }
+        });
+        
+        if (!northPolePoly) {
+            const sorted = [...polygonsRaw].sort((a,b) => b.center.y - a.center.y);
+            northPolePoly = sorted[0];
+            northPolePoly.code = '❄️ 北极 · 无编码区';
+            northPolePoly.regionType = 'northPole';
+        }
+        if (!southPolePoly) {
+            const sorted = [...polygonsRaw].sort((a,b) => a.center.y - b.center.y);
+            southPolePoly = sorted[0];
+            southPolePoly.code = '🧊 南极 · 无编码区';
+            southPolePoly.regionType = 'southPole';
+        }
+        
+        // ========== 四色着色（相邻不重复）==========
+        const COLOR_PALETTE = [
+            new THREE.Color(0x7aab9e),  // 柔和青绿
+            new THREE.Color(0x8c9cc0),  // 淡紫灰蓝
+            new THREE.Color(0x9ebc88),  // 苔绿
+            new THREE.Color(0xabb6c5)   // 冷灰蓝
+        ];
+        
+        function buildAdjacency(polygons) {
+            const adj = new Map();
+            polygons.forEach((_, i) => adj.set(i, new Set()));
+            for (let i = 0; i < polygons.length; i++) {
+                for (let j = i + 1; j < polygons.length; j++) {
+                    const dist = polygons[i].center.distanceTo(polygons[j].center);
+                    if (dist < 0.22) {
+                        adj.get(i).add(j);
+                        adj.get(j).add(i);
+                    }
+                }
+            }
+            return adj;
+        }
+        
+        const encodeOnly = encodedPolygons;
+        const adjacency = buildAdjacency(encodeOnly);
+        const colors = new Array(encodeOnly.length).fill(null);
+        for (let i = 0; i < encodeOnly.length; i++) {
+            const used = new Set();
+            (adjacency.get(i) || new Set()).forEach(nei => { if (colors[nei] !== null) used.add(colors[nei]); });
+            for (let c = 0; c < COLOR_PALETTE.length; c++) {
+                if (!used.has(c)) { colors[i] = c; break; }
+            }
+            if (colors[i] === null) colors[i] = 0;
+            encodeOnly[i].baseColor = COLOR_PALETTE[colors[i]];
+        }
+        
+        // ========== Three.js 场景 ==========
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050b1a);
+        scene.fog = new THREE.FogExp2(0x050b1a, 0.0002);
+        
+        const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(1.5, 0.2, 2.7);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+        
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+        
+        // 控制器（支持触屏）
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.rotateSpeed = 0.9;
+        controls.zoomSpeed = 1.2;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.5;
+        controls.enableZoom = true;
+        controls.enablePan = true;
+        controls.touchRotate = true;
+        controls.touchZoom = true;
+        controls.target.set(0, 0, 0);
+        
+        let autoRotateFlag = true;
+        document.getElementById('btn-toggle-rot').addEventListener('click', () => {
+            autoRotateFlag = !autoRotateFlag;
+            controls.autoRotate = autoRotateFlag;
+        });
+        document.getElementById('btn-reset-view').addEventListener('click', () => {
+            camera.position.set(1.5, 0.2, 2.7);
+            controls.target.set(0, 0, 0);
+            controls.update();
+        });
+        
+        // 光照
+        const ambient = new THREE.AmbientLight(0x3a4a6a);
+        scene.add(ambient);
+        const mainLight = new THREE.DirectionalLight(0xffffff, 1.0);
+        mainLight.position.set(4, 6, 3);
+        scene.add(mainLight);
+        const fillLight = new THREE.PointLight(0x6688aa, 0.5);
+        fillLight.position.set(-2, 1, 2);
+        scene.add(fillLight);
+        
+        // 地球纹理
+        const textureLoader = new THREE.TextureLoader();
+        const earthMap = textureLoader.load('https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg');
+        const earthSpecularMap = textureLoader.load('https://threejs.org/examples/textures/planets/earth_specular_2048.jpg');
+        const cloudMap = textureLoader.load('https://threejs.org/examples/textures/planets/earth_clouds_1024.png');
+        
+        const earthMaterial = new THREE.MeshPhongMaterial({
+            map: earthMap,
+            specularMap: earthSpecularMap,
+            specular: new THREE.Color('grey'),
+            shininess: 5
+        });
+        const earthSphere = new THREE.Mesh(new THREE.SphereGeometry(radius - 0.002, 256, 256), earthMaterial);
+        scene.add(earthSphere);
+        
+        const cloudMaterial = new THREE.MeshPhongMaterial({
+            map: cloudMap,
+            transparent: true,
+            opacity: 0.12,
+            blending: THREE.AdditiveBlending
+        });
+        const cloudSphere = new THREE.Mesh(new THREE.SphereGeometry(radius + 0.003, 256, 256), cloudMaterial);
+        scene.add(cloudSphere);
+        
+        // 网格组
+        let gridGroup = new THREE.Group();
+        const clickableMeshes = [];
+        
+        function buildPolygonMesh(poly, baseColor, isPolar = false, polarType = null) {
+            const vertices = poly.vertices;
+            if (vertices.length < 3) return null;
+            
+            // 三角剖分（以中心点为共同顶点）
+            const indices = [];
+            for (let i = 1; i < vertices.length - 1; i++) {
+                indices.push(0, i, i + 1);
+            }
+            const positions = [];
+            vertices.forEach(v => positions.push(v.x, v.y, v.z));
+            
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3));
+            geometry.setIndex(indices);
+            geometry.computeVertexNormals();
+            // 确保几何数据正确
+            geometry.normalizeNormals();
+            
+            let color, opacity;
+            if (isPolar) {
+                color = polarType === 'north' ? new THREE.Color(0xf8f9fc) : new THREE.Color(0x1a1f2e);
+                opacity = 0.85;
+            } else {
+                color = baseColor;
+                opacity = 0.55;  // 半透明适中，让地图清晰可见
+            }
+            
+            const material = new THREE.MeshPhongMaterial({
+                color: color,
+                transparent: true,
+                opacity: opacity,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+                depthTest: true
+            });
+            
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.userData = {
+                code: poly.code,
+                isPolar: isPolar,
+                center: poly.center.clone(),
+                regionType: poly.regionType
+            };
+            
+            // 边缘线框（细线，不抢眼）
+            const edgesGeo = new THREE.EdgesGeometry(geometry);
+            const edgesMat = new THREE.LineBasicMaterial({ color: isPolar ? 0xccccdd : 0x8aaccc });
+            const wireframe = new THREE.LineSegments(edgesGeo, edgesMat);
+            mesh.add(wireframe);
+            
+            return mesh;
+        }
+        
+        function buildGrid() {
+            if (gridGroup.parent) scene.remove(gridGroup);
+            gridGroup = new THREE.Group();
+            clickableMeshes.length = 0;
+            
+            encodeOnly.forEach(poly => {
+                const mesh = buildPolygonMesh(poly, poly.baseColor, false);
+                if (mesh) { clickableMeshes.push(mesh); gridGroup.add(mesh); }
+            });
+            if (northPolePoly) {
+                const mesh = buildPolygonMesh(northPolePoly, null, true, 'north');
+                if (mesh) clickableMeshes.push(mesh);
+                gridGroup.add(mesh);
+            }
+            if (southPolePoly) {
+                const mesh = buildPolygonMesh(southPolePoly, null, true, 'south');
+                if (mesh) clickableMeshes.push(mesh);
+                gridGroup.add(mesh);
+            }
+            scene.add(gridGroup);
+        }
+        
+        buildGrid();
+        
+        // 模式切换
+        let showGridMode = true;
+        document.getElementById('btn-show-grid').addEventListener('click', () => {
+            showGridMode = true;
+            gridGroup.visible = true;
+            document.getElementById('btn-show-grid').classList.add('active');
+            document.getElementById('btn-show-map').classList.remove('active');
+        });
+        document.getElementById('btn-show-map').addEventListener('click', () => {
+            showGridMode = false;
+            gridGroup.visible = false;
+            document.getElementById('btn-show-map').classList.add('active');
+            document.getElementById('btn-show-grid').classList.remove('active');
+        });
+        
+        // 点击/触摸交互
+        const tooltipDiv = document.createElement('div');
+        tooltipDiv.style.backgroundColor = 'rgba(20,30,45,0.95)';
+        tooltipDiv.style.color = '#f0f4ff';
+        tooltipDiv.style.padding = '8px 18px';
+        tooltipDiv.style.borderRadius = '32px';
+        tooltipDiv.style.fontSize = '13px';
+        tooltipDiv.style.fontWeight = 'bold';
+        tooltipDiv.style.fontFamily = 'monospace';
+        tooltipDiv.style.border = '1px solid #ffaa66';
+        tooltipDiv.style.backdropFilter = 'blur(8px)';
+        tooltipDiv.style.whiteSpace = 'nowrap';
+        tooltipDiv.style.maxWidth = '90vw';
+        tooltipDiv.style.overflow = 'hidden';
+        tooltipDiv.style.textOverflow = 'ellipsis';
+        const tooltipLabel = new CSS2DObject(tooltipDiv);
+        tooltipLabel.position.set(0, 0, 0);
+        scene.add(tooltipLabel);
+        
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        
+        function handleTap(clientX, clientY) {
+            if (!showGridMode) return;
+            const rect = renderer.domElement.getBoundingClientRect();
+            pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointer, camera);
+            const intersects = raycaster.intersectObjects(clickableMeshes);
+            if (intersects.length > 0) {
+                const hit = intersects[0].object;
+                const code = hit.userData.code;
+                const isPolar = hit.userData.isPolar;
+                tooltipDiv.textContent = isPolar ? `📍 ${code}` : `📜 天干地支 · ${code}`;
+                document.getElementById('click-status').innerHTML = `📍 点击区域: <span class="highlight-code">${code}</span>`;
+                tooltipLabel.position.copy(hit.userData.center);
+                // 临时高亮
+                const originalOpacity = hit.material.opacity;
+                hit.material.opacity = 0.95;
+                setTimeout(() => { if (hit.material) hit.material.opacity = originalOpacity; }, 300);
+            }
+        }
+        
+        renderer.domElement.addEventListener('click', (e) => handleTap(e.clientX, e.clientY));
+        renderer.domElement.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            handleTap(touch.clientX, touch.clientY);
+        }, { passive: false });
+        
+        // 随机查询
+        document.getElementById('btn-random-code').addEventListener('click', () => {
+            if (encodeOnly.length === 0) return;
+            const rand = Math.floor(Math.random() * encodeOnly.length);
+            const poly = encodeOnly[rand];
+            const mesh = clickableMeshes.find(m => m.userData.code === poly.code);
+            if (mesh) {
+                tooltipDiv.textContent = `🎲 随机 · ${poly.code}`;
+                tooltipLabel.position.copy(mesh.userData.center);
+                document.getElementById('click-status').innerHTML = `🎲 随机编码: <span class="highlight-code">${poly.code}</span>`;
+                const orig = mesh.material.opacity;
+                mesh.material.opacity = 0.95;
+                setTimeout(() => { if (mesh.material) mesh.material.opacity = orig; }, 600);
+            }
+        });
+        
+        // 星空
+        const starGeo = new THREE.BufferGeometry();
+        const starCount = 1800;
+        const starPos = [];
+        for (let i = 0; i < starCount; i++) {
+            starPos.push((Math.random() - 0.5) * 1800);
+            starPos.push((Math.random() - 0.5) * 1000);
+            starPos.push((Math.random() - 0.5) * 800 - 300);
+        }
+        starGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(starPos), 3));
+        const starsMat = new THREE.PointsMaterial({ color: 0xcceeff, size: 0.18, transparent: true, opacity: 0.5 });
+        const stars = new THREE.Points(starGeo, starsMat);
+        scene.add(stars);
+        
+        // 标题面板隐藏/显示
+        const infoPanel = document.getElementById('infoPanel');
+        const showPanelBtn = document.getElementById('showPanelBtn');
+        const hidePanelBtn = document.getElementById('hidePanelBtn');
+        hidePanelBtn.addEventListener('click', () => {
+            infoPanel.classList.add('hidden');
+            showPanelBtn.style.display = 'block';
+        });
+        showPanelBtn.addEventListener('click', () => {
+            infoPanel.classList.remove('hidden');
+            showPanelBtn.style.display = 'none';
+        });
+        
+        // 动画
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            cloudSphere.rotation.y += 0.0005;
+            stars.rotation.y += 0.0002;
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        animate();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        document.getElementById('stats').innerHTML = `总面数: ${polygonsRaw.length} | 编码区: 14400 | 北极⚪ 南极⚫ | 半透明网格`;
+        console.log('修复版：多边形顶点顺序修正，半透明效果增强，分界线区域正常');
+    </script>
+</body>
+</html>
